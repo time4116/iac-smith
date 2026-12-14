@@ -40,6 +40,26 @@ def test_apply_generated_files_rejects_symlink_into_git_metadata(tmp_path: Path)
     assert not (tmp_path / ".git" / "config").exists()
 
 
+def test_commit_generated_files_rejects_gitignore_symlink(tmp_path: Path):
+    subprocess.run(["git", "init", "-b", "main"], cwd=tmp_path, check=True, capture_output=True)
+    outside = tmp_path.parent / (tmp_path.name + "-outside-ignore")
+    outside.write_text("original\n", encoding="utf-8")
+    (tmp_path / ".gitignore").symlink_to(outside)
+    apply_generated_files(tmp_path, {"main.tf": "terraform {}\n"})
+
+    with pytest.raises(ValueError, match="non-regular .gitignore"):
+        commit_generated_files(tmp_path, "feat: generate infra")
+    assert outside.read_text(encoding="utf-8") == "original\n"
+    assert (
+        subprocess.run(
+            ["git", "ls-files", "--error-unmatch", "main.tf"],
+            cwd=tmp_path,
+            capture_output=True,
+        ).returncode
+        != 0
+    )
+
+
 def test_commit_generated_files_creates_commit_when_changes_exist(tmp_path: Path):
     subprocess.run(["git", "init", "-b", "main"], cwd=tmp_path, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
