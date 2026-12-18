@@ -48,6 +48,8 @@ _TF_GITIGNORE_PATTERNS = [
 
 def _ensure_tf_gitignore(repo_path: Path) -> None:
     gitignore = repo_path / ".gitignore"
+    if gitignore.is_symlink() or (gitignore.exists() and not gitignore.is_file()):
+        raise ValueError("Refusing to update a non-regular .gitignore")
     existing = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
     missing = [p for p in _TF_GITIGNORE_PATTERNS if p not in existing]
     if not missing:
