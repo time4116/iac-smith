@@ -75,6 +75,21 @@ def test_commit_generated_files_creates_commit_when_changes_exist(tmp_path: Path
     assert "feat: generate infra" in log
 
 
+def test_commit_generated_files_restores_commented_out_plan_ignore(tmp_path: Path):
+    subprocess.run(["git", "init", "-b", "main"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / ".gitignore").write_text("# *.tfplan\n*.tfplan.backup\n", encoding="utf-8")
+    (tmp_path / "sensitive.tfplan").write_text("plan bytes", encoding="utf-8")
+    apply_generated_files(tmp_path, {"main.tf": "terraform {}\n"})
+
+    assert commit_generated_files(tmp_path, "feat: generate infra") is True
+    assert "\n*.tfplan\n" in (tmp_path / ".gitignore").read_text(encoding="utf-8")
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=tmp_path, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    assert "main.tf" in tracked
+    assert "sensitive.tfplan" not in tracked
+
+
 def test_commit_generated_files_returns_false_when_no_changes(tmp_path: Path):
     subprocess.run(["git", "init", "-b", "main"], cwd=tmp_path, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
